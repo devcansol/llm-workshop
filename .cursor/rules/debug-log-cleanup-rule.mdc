@@ -1,0 +1,76 @@
+---
+description: Mandatory security audit for debug logs and sensitive information cleanup
+globs: ["**/*"]
+alwaysApply: true
+---
+
+# Debug Log and Security Cleanup Requirement
+
+## Core Requirement
+After completing ANY task that involves code changes, you MUST audit and clean up debug logs, console statements, and any sensitive information that could expose security concerns in production.
+
+## Security Risks to Address
+This rule targets the following potential security vulnerabilities:
+- **Console logs with sensitive data**: API keys, tokens, user data
+- **Debug statements in production**: Development-only logging that reveals internal logic
+- **Error messages with stack traces**: Detailed error information that could aid attackers
+- **API request/response dumps**: Sensitive data in request/response logging
+- **Internal system information**: File paths, server details, environment variables
+- **OpenAI API key exposure**: The `OPENAI_API_KEY` must NEVER appear in logs, client code, or error messages
+
+## Todo Item Template
+Always add the following todo item after task completion:
+
+```
+- [ ] Security audit: Clean up debug logs and sensitive information
+  - Review all console.log, console.warn, console.error statements
+  - Remove or sanitize logs containing sensitive data (API keys, tokens)
+  - Replace detailed error messages with generic production-safe messages
+  - Verify OPENAI_API_KEY is never logged or exposed to client
+  - Ensure API request/response logging doesn't expose sensitive data
+  - Remove development-only debug statements
+  - Validate error handling doesn't leak internal system information
+```
+
+## When This Rule Applies
+This rule applies to ALL tasks involving:
+- Code changes in any file
+- API endpoint modifications
+- Error handling updates
+- New feature implementations
+- Bug fixes
+
+## Security Best Practices
+
+### Allowed Logging
+```typescript
+// Production-safe error logging (server-side only)
+console.error(`[chat] OpenAI request failed: ${error.code}`);
+console.warn(`[chat] Rate limit approaching for session`);
+```
+
+### Prohibited Logging
+```typescript
+// NEVER log these
+console.log('API Key:', process.env.OPENAI_API_KEY);  // API key exposure
+console.log('Request:', JSON.stringify(request));       // Full request dump
+console.log('Response:', JSON.stringify(response));     // Full response dump
+console.error(error);                                   // Full stack trace to client
+console.log('System prompt:', systemPrompt);            // System prompt exposure
+```
+
+### Error Handling Pattern
+```typescript
+// Server-side: log details for debugging
+console.error(`[chat] OpenAI error: ${error.code} - ${error.message}`);
+
+// Client-side: return generic message
+return new Response(JSON.stringify({
+  error: 'Something went wrong. Please try again.'
+}), { status: 500 });
+```
+
+## Enforcement
+- This rule is MANDATORY for every task
+- No task is considered complete without a security audit
+- API key exposure is a **critical security incident** — treat it with highest priority

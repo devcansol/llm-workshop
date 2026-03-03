@@ -1,0 +1,73 @@
+---
+description: Comprehensive README.md requirements for all directories in the project
+globs: ["**/*"]
+alwaysApply: true
+---
+
+# README.md Directory Documentation Requirements
+
+## Core Requirement
+Every directory in this project MUST have a README.md file that serves as comprehensive documentation for that directory's purpose, structure, and contents.
+
+## README.md Content Structure
+Each README.md file must include the following sections:
+
+### 1. Purpose
+- Clear explanation of what this directory is for
+- The role it plays in the overall project architecture
+- Main functionality or responsibility
+
+### 2. Structure
+- Overview of the directory organization
+- Description of subdirectories (if any)
+- File naming conventions used
+- Hierarchical relationships
+
+### 3. Conventions
+- Coding standards specific to this directory
+- File organization patterns
+- Naming conventions for files and exports
+- Technology-specific conventions (if applicable)
+
+### 4. Files Summary
+- List and brief description of all files in the directory
+- Purpose of each file
+- Key exports or main functionality
+- Dependencies and relationships between files
+
+### 5. Tips & Key Notes
+- Important considerations when working in this directory
+- Common pitfalls to avoid
+- Performance considerations
+- Security considerations (if applicable)
+- Best practices for modifications
+
+## Workflow Requirements
+
+### Before Making Changes
+1. **Always read relevant README files** before implementing any changes
+2. Identify all directories that will be affected by the change
+3. Read the README.md files for all affected directories
+4. Use README context to inform solution design and implementation
+
+### When README is Missing
+If working in a directory without a README.md file:
+1. **Immediately create a README.md** with all required sections
+2. Populate it with comprehensive information about the directory
+3. Ensure it follows the structure outlined above
+
+### After Making Changes
+1. **Update affected README files** to reflect any changes made
+2. Add new files to the Files Summary section
+3. Update Purpose or Structure sections if the changes affect them
+4. Revise Tips & Key Notes if new considerations arise
+5. Ensure all README files remain accurate and current
+
+## Implementation Guidelines
+- README files should be written in clear, concise language
+- Use markdown formatting for better readability
+- Keep information current and accurate
+- Include examples where helpful
+- Link to relevant documentation or external resources when appropriate
+
+This rule ensures comprehensive documentation coverage across the entire project, making it easier for developers to understand, navigate, and contribute to the codebase.

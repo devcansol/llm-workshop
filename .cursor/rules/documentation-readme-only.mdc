@@ -1,0 +1,83 @@
+---
+description: Documentation must be added to README files only, no standalone markdown files
+globs: ["**/*"]
+alwaysApply: true
+---
+
+# Documentation: README-Only Rule
+
+## CRITICAL RULE — ZERO EXCEPTIONS
+
+**NEVER create adhoc standalone markdown documentation files** for ANY purpose including:
+- Bugfixes
+- Feature enhancements
+- Implementation guides
+- Quick guides
+- Summary documents
+- Testing instructions
+- Deployment notes
+- Migration guides
+- Architecture summaries
+
+## Core Requirement
+**ALL documentation MUST be added to relevant README files** within the appropriate directories OR to the system design rulebook (`.cursor/rules/system-design-architecture.mdc`).
+
+## Documentation Locations
+
+### Where to Add Documentation
+
+| Documentation Type | Location |
+|---|---|
+| Feature docs | `src/lib/*/README.md` in the relevant subdirectory |
+| API docs | `src/routes/api/README.md` + endpoint-specific READMEs |
+| Architecture decisions | `.cursor/rules/system-design-architecture.mdc` |
+| Component docs | `src/lib/components/README.md` |
+| Configuration docs | `src/lib/config/README.md` |
+| Project-wide changes | Root `README.md` |
+| Testing instructions | Relevant directory README + "Testing" section |
+| Deployment notes | Root `README.md` + "Deployment" section |
+| Troubleshooting | Relevant directory README + "Tips & Key Notes" section |
+
+### What NOT to Do
+
+**NEVER create files with these patterns:**
+- `*_GUIDE.md`
+- `*_SUMMARY.md`
+- `*_NOTES.md`
+- `*_DOCUMENTATION.md`
+- `*_INSTRUCTIONS.md`
+- `*_IMPLEMENTATION.md`
+- `*_COMPLETE.md`
+- `*_ANALYSIS.md`
+- Any `.md` file except `README.md`
+
+**Instead:** Integrate documentation into existing README files in the relevant directory OR the system design rulebook.
+
+## Exceptions
+
+The ONLY acceptable documentation files are:
+
+**Directory-Level:**
+- `README.md` files (one per directory, mandatory)
+
+**Project Root Only:**
+- `CHANGELOG.md` (version history)
+- `CONTRIBUTING.md` (contribution guidelines)
+- `LICENSE.md` (software license)
+
+**Cursor Rules Directory Only:**
+- `.cursor/rules/*.mdc` (Cursor IDE rules)
+- Specifically: `system-design-architecture.mdc` for architectural design decisions
+
+**ALL OTHER DOCUMENTATION MUST BE IN README FILES.**
+
+## Post-Task Checklist
+- [ ] All documentation in README files or system design rulebook
+- [ ] No adhoc .md files created (except README.md, CHANGELOG.md, CONTRIBUTING.md, LICENSE.md)
+- [ ] All temporary documentation files deleted
+- [ ] Information organized in correct README sections
+- [ ] System design decisions documented in `.cursor/rules/system-design-architecture.mdc`
+
+## Enforcement
+
+This rule is **MANDATORY with ZERO EXCEPTIONS** for all code changes, bugfixes, and feature implementations. If you find yourself wanting to create a standalone `.md` file, STOP and find the correct README to put it in.

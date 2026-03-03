@@ -1,0 +1,60 @@
+---
+description: Mandatory todo item for README file updates after every task completion
+globs: ["**/*"]
+alwaysApply: true
+---
+
+# README Documentation Todo Requirement
+
+## Core Requirement
+After completing ANY task that involves code changes, file modifications, or structural updates, you MUST add a todo list item to check and update relevant README files.
+
+## Todo Item Template
+Always add the following todo item after task completion:
+
+```
+- [ ] Review and update README files affected by changes
+  - Check all directories where files were modified
+  - Update Files Summary sections with new/modified files
+  - Revise Purpose/Structure sections if architecture changed
+  - Update Tips & Key Notes with new considerations
+  - Ensure documentation accuracy and completeness
+```
+
+## When This Rule Applies
+This rule applies to ALL tasks involving:
+- Creating new files or directories
+- Modifying existing files
+- Deleting files or directories
+- Restructuring code or project organization
+- Adding new features or functionality
+- Changing APIs or interfaces
+- Updating dependencies or configurations
+- Refactoring code
+
+## Implementation Guidelines
+
+### Immediate Action Required
+1. **After any code change**: Immediately add the README update todo
+2. **Before marking task complete**: Ensure README todo is created
+3. **Prioritize documentation**: Treat README updates as critical deliverables
+
+### Todo Placement
+- Add the README todo as the final item in any task list
+- Use clear, actionable language in the todo description
+- Include specific directories/files that need README updates
+- Reference the specific changes that require documentation
+
+### Documentation Scope
+The README update todo should cover:
+- **Direct impact**: Directories where files were modified
+- **Indirect impact**: Parent directories affected by structural changes
+- **Related directories**: Areas with dependencies on modified code
+- **Cross-cutting concerns**: Shared utilities or configurations
+
+## Enforcement
+- This rule is MANDATORY and applies to every task
+- No task is considered complete without the README update todo
+- Documentation debt is not acceptable — address README updates promptly
+
+This rule ensures that documentation remains current and comprehensive, preventing documentation debt and maintaining project clarity for all contributors.

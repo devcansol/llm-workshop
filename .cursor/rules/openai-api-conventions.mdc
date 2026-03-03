@@ -1,0 +1,124 @@
+---
+description: OpenAI Responses API usage patterns and conventions for LLM Workshop
+globs: ["src/lib/services/**", "src/routes/api/**"]
+alwaysApply: false
+---
+
+# OpenAI API Conventions
+
+## Core Requirement
+All interactions with OpenAI MUST follow these established patterns to ensure consistency, security, and reliability.
+
+## API Choice: Responses API
+
+LLM Workshop uses the **OpenAI Responses API** (not Chat Completions). This is the latest API and provides:
+- Typed streaming events
+- Built-in tool support (for future expansion)
+- Token usage in completion events
+
+## Streaming Pattern
+
+**ALWAYS use streaming for user-facing responses.** Non-streaming calls are only acceptable for internal/background tasks.
+
+### Server-Side Streaming (SvelteKit +server.ts)
+```typescript
+import OpenAI from 'openai';
+import { OPENAI_API_KEY } from '$env/static/private';
+
+const client = new OpenAI({ apiKey: OPENAI_API_KEY });
+
+// Create streaming response
+const response = await client.responses.create({
+  model: 'gpt-5-mini',
+  input: messages,
+  stream: true
+});
+
+// Forward as SSE to client
+const stream = new ReadableStream({
+  async start(controller) {
+    const encoder = new TextEncoder();
+    for await (const event of response) {
+      // Handle different event types
+      if (event.type === 'response.output_text.delta') {
+        controller.enqueue(encoder.encode(`event: delta\ndata: ${JSON.stringify({ content: event.delta })}\n\n`));
+      }
+      if (event.type === 'response.completed') {
+        const usage = event.response.usage;
+        controller.enqueue(encoder.encode(`event: usage\ndata: ${JSON.stringify(usage)}\n\n`));
+      }
+    }
+    controller.enqueue(encoder.encode(`event: done\ndata: {}\n\n`));
+    controller.close();
+  }
+});
+```
+
+### Client-Side Consumption
+```typescript
+const response = await fetch('/api/chat', {
+  method: 'POST',
+  body: JSON.stringify({ messages }),
+  headers: { 'Content-Type': 'application/json' }
+});
+
+const reader = response.body.getReader();
+const decoder = new TextDecoder();
+// Process SSE events incrementally
+```
+
+## Error Handling
+
+### Required Error Categories
+Every OpenAI call MUST handle these error types:
+
+| Error | Status | Client Message |
+|-------|--------|----------------|
+| Rate limit exceeded | 429 | "Too many requests. Please wait a moment." |
+| Invalid API key | 500 | "Service configuration error." |
+| Model not found | 400 | "Requested model is unavailable." |
+| Context length exceeded | 400 | "Conversation too long. Start a new chat." |
+| Network/timeout | 502 | "Connection issue. Please try again." |
+| Unknown error | 500 | "Something went wrong. Please try again." |
+
+### Error Handling Rules
+1. **NEVER** expose raw OpenAI errors to the client
+2. **ALWAYS** log the full error server-side for debugging
+3. **ALWAYS** return a user-friendly message to the client
+4. **ALWAYS** include an appropriate HTTP status code
+
+## System Prompt Rules
+
+1. System prompt is built **server-side only** from `src/lib/config/system-prompt.ts`
+2. The system prompt is the FIRST message in the `input` array
+3. Client-provided messages are appended AFTER the system prompt
+4. NEVER accept a system prompt from the client request
+5. The system prompt viewer feature sends the prompt via a separate, read-only mechanism
+
+## Token Usage Tracking
+
+1. Extract usage from the `response.completed` event
+2. Forward `input_tokens` and `output_tokens` to the client via SSE
+3. Display usage in the UI for educational purposes
+4. Use usage data to warn about context window limits
+
+## Model Configuration
+
+```typescript
+// Default model — update here when changing models
+export const DEFAULT_MODEL = 'gpt-5-mini';
+
+// Supported models for the model selector (if enabled)
+export const AVAILABLE_MODELS = [
+  { id: 'gpt-5-mini', name: 'GPT-5 Mini', contextWindow: 128000 }
+] as const;
+```
+
+## Request Validation
+
+Before forwarding to OpenAI, ALWAYS validate:
+1. `messages` array is present and non-empty
+2. Each message has `role` ('user' or 'assistant') and `content` (non-empty string)
+3. Total message count doesn't exceed reasonable limit (e.g., 100 messages)
+4. No individual message exceeds length limit (e.g., 50,000 characters)
+5. No `system` role messages from client (system prompt is server-controlled)

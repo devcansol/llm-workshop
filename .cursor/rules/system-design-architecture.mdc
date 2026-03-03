@@ -1,0 +1,359 @@
+---
+description: System design decisions and architectural patterns for the LLM Workshop platform
+globs: ["**/*"]
+alwaysApply: true
+---
+
+# System Design & Architecture Rulebook
+
+## Core Principle
+**ALWAYS consult this rulebook before making architectural decisions or implementing features that touch core systems.** Every design decision must align with the established patterns documented here.
+
+---
+
+## Application Overview
+
+LLM Workshop is a session-based SvelteKit web application that serves as an AI-powered mentor for teaching intermediate developers about Large Language Models. It uses OpenAI's Responses API with GPT-5-mini to provide streaming, conversational teaching experiences.
+
+**Key characteristics:**
+- Single-tenant, session-based (no database, no authentication)
+- Streaming chat interface with rich markdown rendering
+- Mentor-style teaching persona with moderate topic guardrails
+- Deployed on Vercel with Node.js runtime
+
+---
+
+## Architecture Overview
+
+```
+Browser (Session State)          SvelteKit Server (Vercel)         External
+┌──────────────────────┐        ┌──────────────────────────┐      ┌────────────┐
+│  Chat UI             │        │  /api/chat (POST)        │      │  OpenAI    │
+│  Svelte Stores       │───────▶│  System Prompt Builder   │─────▶│  Responses │
+│  Markdown Renderer   │◀───────│  OpenAI Service Layer    │◀─────│  API       │
+│  Settings Panel      │  SSE   │  Error Handler           │ SSE  │            │
+└──────────────────────┘        └──────────────────────────┘      └────────────┘
+```
+
+---
+
+## Data Flow Architecture
+
+### ✅ Design Decision: Session-Based State (No Database)
+
+**Pattern:**
+```
+Client-Side State (Svelte Stores):
+├─ chatStore        → Message history for current session
+├─ settingsStore    → User preferences (model, system prompt visibility)
+└─ sessionStore     → Ephemeral session metadata
+
+Server-Side (Stateless):
+├─ /api/chat        → Receives full message history from client per request
+├─ System Prompt    → Built server-side, never sent to client (unless viewer enabled)
+└─ OpenAI Service   → Stateless proxy to OpenAI Responses API
+```
+
+**Rationale:**
+1. **Simplicity**: No database infrastructure to manage, deploy, or maintain
+2. **Privacy**: No user data stored server-side; conversations exist only in browser memory
+3. **Cost**: Zero database hosting costs
+4. **Scalability**: Stateless server scales horizontally without session affinity
+5. **Educational focus**: Students learn without account friction
+
+**When to Revisit:**
+- If user progress tracking becomes a requirement
+- If conversation sharing/export needs server-side persistence
+- If multi-device access is needed
+- If usage analytics beyond Vercel's built-in metrics are required
+
+**Trade-offs:**
+- Conversations lost on page refresh (acceptable for workshop context)
+- Full message history sent with each request (increases token usage over long sessions)
+- No cross-device continuity
+
+---
+
+## API Design
+
+### ✅ Design Decision: Single Chat Endpoint
+
+**Endpoint:** `POST /api/chat`
+
+**Request Shape:**
+```typescript
+interface ChatRequest {
+  messages: Array<{
+    role: 'user' | 'assistant';
+    content: string;
+  }>;
+  model?: string;          // defaults to gpt-5-mini
+}
+```
+
+**Response:** Server-Sent Events (SSE) stream
+
+**SSE Event Types:**
+```
+event: delta
+data: {"content": "token text"}
+
+event: usage
+data: {"input_tokens": 150, "output_tokens": 230}
+
+event: error
+data: {"message": "Rate limit exceeded", "code": "rate_limit"}
+
+event: done
+data: {}
+```
+
+**Rationale:**
+1. **Single endpoint**: One route handles all chat interactions; no need for CRUD
+2. **SSE streaming**: Native browser support, no WebSocket complexity
+3. **Stateless**: Client sends full message history each time; server holds no state
+4. **Structured events**: Typed events allow client to handle content, usage, and errors distinctly
+
+---
+
+## OpenAI Integration
+
+### ✅ Design Decision: Responses API with Streaming
+
+**Pattern:**
+```typescript
+import OpenAI from 'openai';
+
+const client = new OpenAI({ apiKey: env.OPENAI_API_KEY });
+
+const response = await client.responses.create({
+  model: 'gpt-5-mini',
+  input: [
+    { role: 'system', content: systemPrompt },
+    ...userMessages
+  ],
+  stream: true
+});
+```
+
+**Why Responses API (not Chat Completions):**
+1. **Latest API**: Responses API is the current recommended approach
+2. **Built-in tools**: Native support for web search, code interpreter if needed later
+3. **Structured events**: Typed streaming events (`response.output_text.delta`, etc.)
+4. **Token usage**: Usage stats included in `response.completed` event
+
+**Error Handling Strategy:**
+```typescript
+// Categorized error responses
+const ERROR_MAP = {
+  'rate_limit_exceeded': { status: 429, message: 'Too many requests. Please wait a moment.' },
+  'invalid_api_key':     { status: 500, message: 'Service configuration error.' },
+  'model_not_found':     { status: 400, message: 'Requested model is unavailable.' },
+  'context_length':      { status: 400, message: 'Conversation too long. Start a new chat.' },
+  'default':             { status: 500, message: 'Something went wrong. Please try again.' }
+};
+```
+
+**Key Rules:**
+- ALWAYS use `stream: true` for user-facing responses
+- NEVER expose the raw OpenAI error to the client
+- ALWAYS include the system prompt server-side; never trust client-supplied system prompts
+- ALWAYS track and forward token usage to the client
+
+---
+
+## System Prompt Architecture
+
+### ✅ Design Decision: Server-Side System Prompt with Meta-Teaching
+
+**Pattern:**
+```
+System Prompt Structure:
+├─ Base Persona          → Mentor identity, teaching style, tone
+├─ Topic Boundaries      → What to teach, what to redirect
+├─ Response Guidelines   → Formatting, examples, depth
+└─ Meta-Teaching Rules   → Can explain its own prompt when asked
+```
+
+**Rationale:**
+1. **Security**: System prompt assembled server-side; never sent as client input
+2. **Consistency**: Single source of truth for persona and guardrails
+3. **Meta-teaching**: Unique educational feature — students can inspect the prompt itself
+4. **Modularity**: Easy to update persona, boundaries, or guidelines independently
+
+**Guardrail Levels:**
+- **Core topics** (always engage): LLM fundamentals, prompt engineering, RAG, agents, orchestration, fine-tuning, evaluation, limitations & safety
+- **Adjacent topics** (engage with context): general ML/AI, software engineering, cloud infrastructure, data engineering
+- **Off-topic** (gently redirect): Unrelated subjects get a friendly nudge back to LLM topics
+
+---
+
+## Frontend Architecture
+
+### ✅ Design Decision: Component Hierarchy
+
+**Structure:**
+```
++layout.svelte              → App shell (sidebar + main content area)
+└─ +page.svelte             → Chat page (primary and only route)
+   ├─ Sidebar               → Prompt templates, settings, system prompt viewer
+   ├─ ChatWindow            → Scrollable message container
+   │  ├─ MessageBubble[]    → Individual messages (user/assistant)
+   │  │  └─ MarkdownRenderer → Rich content rendering
+   │  └─ TypingIndicator    → Streaming state indicator
+   └─ InputBar              → Message input with send button
+```
+
+**Component Conventions:**
+1. All components live under `src/lib/components/` organized by domain (`chat/`, `ui/`, `prompt/`)
+2. Components use TypeScript `<script lang="ts">`
+3. Styling uses TailwindCSS utility classes directly on elements
+4. State flows down via props; events flow up via Svelte's event dispatching or callback props
+5. Shared state managed through Svelte stores in `src/lib/stores/`
+
+### ✅ Design Decision: Dark Theme Default
+
+**Rationale:**
+1. Developer audience expects dark mode
+2. Code blocks and technical content read better on dark backgrounds
+3. Reduced eye strain for extended learning sessions
+4. Consistent with modern developer tool aesthetics
+
+**Implementation:**
+- Base colors: `gray-950` background, `gray-100` text
+- Brand accent: Blue palette (`brand-500` primary)
+- Code blocks: `gray-900` background with syntax highlighting
+- All colors defined in `tailwind.config.js` theme extension
+
+---
+
+## Markdown Rendering
+
+### ✅ Design Decision: Client-Side Markdown with Progressive Enhancement
+
+**Stack:**
+- `marked` — Markdown parsing (fast, extensible)
+- `highlight.js` — Syntax highlighting for code blocks
+- `katex` — Mathematical expression rendering
+
+**Pattern:**
+```typescript
+// Parse markdown → HTML with syntax highlighting and math support
+function renderMarkdown(content: string): string {
+  // 1. Process KaTeX expressions (before markdown to preserve delimiters)
+  // 2. Parse markdown with marked (configured with highlight.js)
+  // 3. Sanitize output (prevent XSS from model output)
+  // 4. Return safe HTML string
+}
+```
+
+**Rendering Rules:**
+1. ALWAYS sanitize model output before rendering as HTML
+2. Code blocks MUST have language-specific syntax highlighting
+3. Math expressions use `$...$` (inline) and `$$...$$` (block) delimiters
+4. Tables render with proper styling via `.prose-chat` CSS class
+5. Links open in new tabs with `rel="noopener noreferrer"`
+
+---
+
+## Deployment Strategy
+
+### ✅ Design Decision: Vercel with Node.js Runtime
+
+**Configuration:**
+- Adapter: `@sveltejs/adapter-vercel`
+- Runtime: `nodejs22.x` (required for OpenAI SDK streaming)
+- Edge functions: NOT used (Node.js runtime needed for streaming)
+
+**Environment Variables:**
+| Variable | Location | Description |
+|----------|----------|-------------|
+| `OPENAI_API_KEY` | Vercel Dashboard | OpenAI API key (never in code) |
+
+**Build & Deploy:**
+```bash
+npm run build    # Builds SvelteKit for Vercel
+vercel deploy    # Deploys to Vercel (or auto-deploy via git push)
+```
+
+**Why NOT Edge Runtime:**
+- OpenAI Node.js SDK streaming requires Node.js APIs
+- Edge runtime has limited Node.js API surface
+- No performance benefit for a stateless chat proxy
+
+---
+
+## Security Best Practices
+
+### API Key Protection
+1. `OPENAI_API_KEY` stored ONLY in environment variables
+2. `.env` file is gitignored; `.env.example` committed with placeholder
+3. API key accessed ONLY in server-side code (`+server.ts` files)
+4. NEVER import `$env/static/private` in client-side code (`.svelte` files or `+page.ts`)
+
+### Input Validation
+1. Validate message array structure before forwarding to OpenAI
+2. Enforce maximum message count per request (prevent unbounded context)
+3. Enforce maximum message length (prevent abuse)
+4. Reject empty or malformed requests with appropriate error codes
+
+### Output Safety
+1. Sanitize all markdown output before rendering as HTML
+2. Strip potentially dangerous HTML tags from model responses
+3. Use `rel="noopener noreferrer"` on all external links
+4. Never render raw HTML from model output without sanitization
+
+---
+
+## Performance Considerations
+
+### Streaming Optimization
+1. Use `ReadableStream` with `TextEncoder` for SSE responses
+2. Flush tokens immediately — do not buffer
+3. Client renders incrementally as tokens arrive
+4. Debounce markdown re-parsing during streaming (parse every N tokens or on pause)
+
+### Bundle Size
+1. Import highlight.js languages selectively (not the full bundle)
+2. Lazy-load KaTeX only when math expressions are detected
+3. Keep component tree shallow to minimize Svelte overhead
+
+### Token Usage
+1. Display token counts to educate students about context windows
+2. Warn when conversation approaches model's context limit
+3. Suggest starting a new conversation when context is nearly full
+
+---
+
+## Design Decision Template
+
+When adding new design decisions to this document, use this template:
+
+```markdown
+### ✅ Design Decision: [Title]
+
+**Context:** What situation or problem prompted this decision
+**Decision:** What was decided
+**Rationale:** Why this approach was chosen (numbered list)
+**Alternatives Considered:** What else was evaluated and why it was rejected
+**When to Revisit:** Conditions that would warrant reconsidering this decision
+**Trade-offs:** Known downsides or limitations
+```
+
+---
+
+## Key Takeaways
+
+### Golden Rules
+1. **Stateless server**: Never store user data server-side; all state lives in the browser
+2. **Stream everything**: Always use streaming for LLM responses
+3. **Secure by default**: API keys server-side only, sanitize all output
+4. **Educate by design**: Every feature should teach something about LLMs (token usage, system prompts, etc.)
+5. **Keep it simple**: No auth, no database, no multi-tenancy — focus on the teaching experience
+
+### Critical Patterns
+- Client sends full message history with each request
+- Server builds system prompt + forwards to OpenAI
+- SSE stream flows back through server to client
+- Markdown rendered client-side with sanitization
+- Token usage displayed for educational value

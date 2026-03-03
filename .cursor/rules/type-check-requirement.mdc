@@ -1,0 +1,55 @@
+---
+description: Type check and validation requirement after every task
+globs: ["**/*"]
+alwaysApply: true
+---
+
+# Type Check and Validation Requirement
+
+## Core Requirement
+After completing ANY task that involves code changes, file modifications, or structural updates, you MUST run `npm run check` and fix all type errors, linting issues, and validation problems before marking the task as complete.
+
+## Todo Item Template
+Always add the following todo item after task completion:
+
+```
+- [ ] Run npm run check and fix all issues
+  - Execute: npm run check
+  - Fix all TypeScript type errors (0 errors required)
+  - Fix all Svelte check issues (0 errors required)
+  - Resolve all linting warnings (0 warnings required)
+  - Achieve 0 errors and 0 warnings before completion
+```
+
+## What This Command Checks
+
+The `npm run check` command runs: `svelte-kit sync && svelte-check --tsconfig ./tsconfig.json`
+
+This performs:
+1. **SvelteKit Sync**: Regenerates type definitions for routes and generated files
+2. **TypeScript Type Checking**: Validates all `.ts` files
+3. **Svelte Check**: Validates all `.svelte` files for type safety
+4. **Import Resolution**: Ensures all imports are valid
+5. **Type Definitions**: Verifies proper type usage throughout codebase
+
+**Success Criteria:** The command must exit with status code 0 and output must show 0 errors and 0 warnings.
+
+## When This Rule Applies
+This rule applies to ALL tasks involving:
+- Creating new files or directories
+- Modifying existing TypeScript or Svelte files
+- Adding or updating dependencies
+- Changing configurations
+- Refactoring code
+
+## Error Resolution Priority
+1. **Type errors**: Fix immediately — these indicate logical issues
+2. **Missing imports**: Add or correct import paths
+3. **Unused variables**: Remove or prefix with underscore
+4. **Type mismatches**: Correct types or add proper type assertions
+5. **Missing type definitions**: Add type annotations or install `@types/*`
+
+## Enforcement
+- This rule is MANDATORY for every task
+- No task is considered complete until `npm run check` passes with 0 errors and 0 warnings
+- Type safety is not optional — it is a requirement for production-ready code
